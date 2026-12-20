@@ -70,7 +70,7 @@ ul.periodes li { padding: 7px 0; border-bottom: 1px solid var(--line); }
 <body>
 <main>
   <h1>Expositiepanelen: beschikbaarheid</h1>
-  <p class="hint">Hoeveel panelen er per dag vrij zijn. Te huur: <span id="totaal2"></span> panelen van 2 m en <span id="totaal22"></span> panelen van 2,2 m hoog.</p>
+  <p class="hint">Hoeveel panelen er per dag vrij zijn. Te huur: <span id="totaal2"></span> panelen van 2 m en <span id="totaal22"></span> panelen van 2,2 m hoog.<span id="tariefzin"></span></p>
 
   <div class="kaart">
     <div class="nav">
@@ -88,11 +88,15 @@ ul.periodes li { padding: 7px 0; border-bottom: 1px solid var(--line); }
     <div style="margin-top:10px"><button id="naarVandaag" type="button">Deze maand</button></div>
   </div>
 
-  <h2>Een periode nakijken</h2>
+  <h2>Een periode nakijken en de prijs berekenen</h2>
   <div class="kaart">
     <div class="rij">
       <div><label for="van">Van</label><input id="van" type="date"></div>
       <div><label for="tot">Tot en met</label><input id="tot" type="date"></div>
+    </div>
+    <div class="rij" style="margin-top:10px">
+      <div><label for="w2">Aantal van 2 m</label><input id="w2" type="number" min="0" max="1000" step="1" value="0" style="width:90px"></div>
+      <div><label for="w22">Aantal van 2,2 m</label><input id="w22" type="number" min="0" max="1000" step="1" value="0" style="width:90px"></div>
       <div><button id="bekijk" class="primair" type="button">Nakijken</button></div>
     </div>
     <div id="uitkomst" class="uitkomst" role="status"></div>
@@ -237,10 +241,31 @@ var PK = (function () {
     el.appendChild(tabel);
   }
 
+  // Aantal dagen, begin- en einddag inbegrepen.
+  function dagen(van, tot) { return Math.round((tot - van) / DAG) + 1; }
+
+  // Prijs = aantal panelen × (startprijs + dagen × dagprijs), in centen afgerond.
+  function prijs(aantal, aantalDagen, tarief) {
+    var perPaneel = tarief.start + aantalDagen * tarief.dag;
+    return Math.round(aantal * perPaneel * 100) / 100;
+  }
+  function bedrag(v) {
+    var n = Number(v);
+    if (!isFinite(n)) n = 0;
+    var delen = n.toFixed(2).split('.');
+    var heel = delen[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return '€ ' + heel + ',' + delen[1];
+  }
+  function bedragOfGetal(v) {
+    var n = Number(v);
+    return isFinite(n) ? n : 0;
+  }
+
   return {
     DAG: DAG, MAANDEN: MAANDEN, dag: dag, sleutel: sleutel, vandaag: vandaag,
     periodeTekst: periodeTekst, datumTekst: datumTekst, getal: getal,
-    gebruik: gebruik, minimumVrij: minimumVrij, tekenMaand: tekenMaand
+    gebruik: gebruik, minimumVrij: minimumVrij, tekenMaand: tekenMaand,
+    dagen: dagen, prijs: prijs, bedrag: bedrag, kommagetal: bedragOfGetal
   };
 })();
 
@@ -248,9 +273,14 @@ var PK = (function () {
 <script>
 (function () {
   'use strict';
-  var GEGEVENS = {"totaal_2m": 20, "totaal_22m": 20, "contact_email": "dirk.colaert@gmail.com", "verhuringen": [{"van": "2027-01-12", "tot": "2027-01-25", "n2": 18, "n22": 0}], "bijgewerkt": "20-12-2026"};
+  var GEGEVENS = {"totaal_2m": 20, "totaal_22m": 20, "contact_email": "dirk.colaert@gmail.com", "startprijs": 5.0, "dagprijs": 0.5, "verhuringen": [{"van": "2027-01-12", "tot": "2027-01-25", "n2": 18, "n22": 0}], "bijgewerkt": "20-12-2026"};
 
   var totalen = { t2: PK.getal(GEGEVENS.totaal_2m), t22: PK.getal(GEGEVENS.totaal_22m) };
+  var tarief = { start: PK.kommagetal(GEGEVENS.startprijs), dag: PK.kommagetal(GEGEVENS.dagprijs) };
+  var metPrijs = tarief.start > 0 || tarief.dag > 0;
+  if (metPrijs) {
+    document.getElementById('tariefzin').textContent = ' Prijs per paneel: ' + PK.bedrag(tarief.start) + ' + ' + PK.bedrag(tarief.dag) + ' per dag.';
+  }
   var verhuringen = GEGEVENS.verhuringen.map(function (r) {
     return { van: PK.dag(r.van), tot: PK.dag(r.tot), n2: PK.getal(r.n2), n22: PK.getal(r.n22) };
   }).filter(function (r) { return r.van != null && r.tot != null && r.tot >= r.van; });
@@ -287,20 +317,46 @@ var PK = (function () {
   teken();
 
   var uitkomst = document.getElementById('uitkomst');
+  function heel(v) { var x = Number(v === '' ? 0 : v); return (isFinite(x) && x >= 0 && x <= 1000 && Math.floor(x) === x) ? x : null; }
   document.getElementById('bekijk').addEventListener('click', function () {
     var van = PK.dag(document.getElementById('van').value);
     var tot = PK.dag(document.getElementById('tot').value);
     if (van == null || tot == null) { uitkomst.textContent = 'Kies een begin- en een einddatum.'; return; }
     if (tot < van) { uitkomst.textContent = 'De einddatum ligt vóór de begindatum.'; return; }
     if ((tot - van) / PK.DAG > 730) { uitkomst.textContent = 'Kies een periode van hoogstens twee jaar.'; return; }
+    var w2 = heel(document.getElementById('w2').value), w22 = heel(document.getElementById('w22').value);
+    if (w2 == null || w22 == null) { uitkomst.textContent = 'De aantallen moeten gehele getallen vanaf 0 zijn.'; return; }
     var m = PK.minimumVrij(van, tot, totalen, verhuringen);
+    var vrijA = Math.max(0, m.a), vrijB = Math.max(0, m.b);
+    var n = PK.dagen(van, tot);
     uitkomst.textContent = '';
     var p = document.createElement('div');
-    p.appendChild(document.createTextNode('Van ' + PK.periodeTekst(van, tot) + ' zijn er de hele periode vrij: '));
-    var b1 = document.createElement('b'); b1.textContent = Math.max(0, m.a) + ' × 2 m';
-    var b2 = document.createElement('b'); b2.textContent = Math.max(0, m.b) + ' × 2,2 m';
+    p.appendChild(document.createTextNode(n === 1 ? 'Op ' + PK.periodeTekst(van, tot) + ' zijn er vrij: ' : 'Van ' + PK.periodeTekst(van, tot) + ' (' + n + ' dagen) zijn er de hele periode vrij: '));
+    var b1 = document.createElement('b'); b1.textContent = vrijA + ' × 2 m';
+    var b2 = document.createElement('b'); b2.textContent = vrijB + ' × 2,2 m';
     p.appendChild(b1); p.appendChild(document.createTextNode(' en ')); p.appendChild(b2); p.appendChild(document.createTextNode('.'));
     uitkomst.appendChild(p);
+    var totaal = w2 + w22;
+    if (totaal > 0) {
+      var q = document.createElement('div');
+      q.style.marginTop = '8px';
+      if (w2 > vrijA || w22 > vrijB) {
+        q.className = 'waarschuwing';
+        q.textContent = 'Zoveel panelen zijn er in die periode niet vrij. Kies minder panelen of een andere periode.';
+      } else if (metPrijs) {
+        var bedrag = PK.prijs(totaal, n, tarief);
+        q.appendChild(document.createTextNode('Prijs voor ' + totaal + (totaal === 1 ? ' paneel' : ' panelen') + ': '));
+        var bp = document.createElement('b'); bp.textContent = PK.bedrag(bedrag);
+        q.appendChild(bp);
+        var uitleg = document.createElement('div');
+        uitleg.className = 'klein';
+        uitleg.textContent = totaal + ' × (' + PK.bedrag(tarief.start) + ' + ' + n + ' × ' + PK.bedrag(tarief.dag) + ')';
+        q.appendChild(uitleg);
+      } else {
+        q.textContent = 'Die panelen zijn de hele periode vrij.';
+      }
+      uitkomst.appendChild(q);
+    }
   });
 
   var lijst = document.getElementById('periodes');
