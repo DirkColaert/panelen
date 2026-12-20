@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Expositiepanelen: beschikbaarheid</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1d1d1f; --muted: #6e6e73; --line: #d9d9de; --card: #f6f6f8;
+  --accent: #2f6f73; --danger: #c62828; --field: #ffffff;
+  --vol: #2e7d32; --vol-bg: #e3f1e4; --deels: #a15c00; --deels-bg: #fdf0dc;
+  --geen: #b3261e; --geen-bg: #fbe3e1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e; --fg: #f5f5f7; --muted: #a1a1a6; --line: #3a3a3c; --card: #26262a;
+    --accent: #6fb3b8; --danger: #ff6b6b; --field: #2c2c2e;
+    --vol: #8fd694; --vol-bg: #1f3a22; --deels: #f2b66d; --deels-bg: #3d2d14;
+    --geen: #ff8a80; --geen-bg: #45201d;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 14px 40px; }
+h1 { margin: 0 0 4px; font-size: 24px; }
+h2 { margin: 28px 0 8px; font-size: 18px; }
+.hint { margin: 0 0 14px; color: var(--muted); }
+.kaart { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 10px; }
+.nav h3 { margin: 0; font-size: 18px; text-transform: capitalize; flex: 1; text-align: center; }
+button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--field); color: inherit; padding: 7px 12px; cursor: pointer; }
+button.primair { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled, input:disabled { opacity: .5; cursor: default; }
+input { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 3px; }
+table.pk-maand { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+table.pk-maand th { font-size: 12px; color: var(--muted); font-weight: 600; padding: 2px 0; }
+table.pk-maand td { vertical-align: top; text-align: center; border-radius: 8px; padding: 4px 2px 5px; background: var(--card); border: 1px solid var(--line); }
+table.pk-maand td.buiten { background: transparent; border-color: transparent; }
+table.pk-maand td.voorbij { opacity: .4; }
+table.pk-maand td.vandaag { outline: 2px solid var(--accent); outline-offset: -1px; }
+.nr { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.aantal { font-size: 13px; font-weight: 700; border-radius: 5px; margin: 2px 1px 0; padding: 1px 0; }
+.aantal.vol { color: var(--vol); background: var(--vol-bg); }
+.aantal.deels { color: var(--deels); background: var(--deels-bg); }
+.aantal.geen, .aantal.over { color: var(--geen); background: var(--geen-bg); }
+.aantal.over::after { content: " !"; }
+.legende { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.legende span.blok { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.rij { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.rij > div { min-width: 120px; }
+.uitkomst { margin-top: 10px; font-size: 15px; }
+.uitkomst b { font-size: 17px; }
+ul.periodes { list-style: none; margin: 0; padding: 0; }
+ul.periodes li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.klein { font-size: 13px; color: var(--muted); }
+#status { min-height: 20px; margin: 8px 0; color: var(--muted); }
+#status.fout { color: var(--danger); }
+.waarschuwing { color: var(--danger); font-weight: 600; }
+@media (max-width: 420px) {
+  main { padding: 16px 8px 32px; }
+  table.pk-maand { border-spacing: 2px; }
+  .aantal { font-size: 12px; }
+}
+
+</style>
+</head>
+<body>
+<main>
+  <h1>Expositiepanelen: beschikbaarheid</h1>
+  <p class="hint">Hoeveel panelen er per dag vrij zijn. Te huur: <span id="totaal2"></span> panelen van 2 m en <span id="totaal22"></span> panelen van 2,2 m hoog.</p>
+
+  <div class="kaart">
+    <div class="nav">
+      <button id="vorige" type="button" aria-label="Vorige maand">‹</button>
+      <h3 id="maandnaam"></h3>
+      <button id="volgende" type="button" aria-label="Volgende maand">›</button>
+    </div>
+    <div id="kalender"></div>
+    <div class="legende">
+      <div>In elk vak: <b>boven</b> panelen van 2 m, <b>onder</b> panelen van 2,2 m.</div>
+      <div><span class="blok" style="background:var(--vol-bg);border:1px solid var(--vol)"></span>alles vrij</div>
+      <div><span class="blok" style="background:var(--deels-bg);border:1px solid var(--deels)"></span>deels vrij</div>
+      <div><span class="blok" style="background:var(--geen-bg);border:1px solid var(--geen)"></span>niets vrij</div>
+    </div>
+    <div style="margin-top:10px"><button id="naarVandaag" type="button">Deze maand</button></div>
+  </div>
+
+  <h2>Een periode nakijken</h2>
+  <div class="kaart">
+    <div class="rij">
+      <div><label for="van">Van</label><input id="van" type="date"></div>
+      <div><label for="tot">Tot en met</label><input id="tot" type="date"></div>
+      <div><button id="bekijk" class="primair" type="button">Nakijken</button></div>
+    </div>
+    <div id="uitkomst" class="uitkomst" role="status"></div>
+  </div>
+
+  <h2>Al verhuurde periodes</h2>
+  <ul id="periodes" class="periodes"></ul>
+  <p id="geenPeriodes" class="klein" hidden>Er zijn geen verhuringen gepland.</p>
+
+  <p class="klein" style="margin-top:24px">Bijgewerkt op <span id="bijgewerkt"></span>. Panelen reserveren of een vraag? <span id="contact">Neem contact op met Dirk.</span></p>
+</main>
+<script>
+/* Gedeelde kalenderlogica voor de panelenverhuur (beheer en openbare pagina). */
+var PK = (function () {
+  'use strict';
+  var DAG = 86400000;
+  var MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli',
+    'augustus', 'september', 'oktober', 'november', 'december'];
+  var KORT = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  var WEEKDAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // "2027-01-12" (of een ISO-tijdstip) -> UTC-middernacht in ms, of null.
+  function dag(s) {
+    if (s == null) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s));
+    if (!m) return null;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  }
+  function sleutel(t) {
+    var d = new Date(t);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  function vandaag() {
+    var n = new Date();
+    return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+  function datumTekst(t, metJaar) {
+    var d = new Date(t);
+    return d.getUTCDate() + ' ' + KORT[d.getUTCMonth()] + (metJaar ? ' ' + d.getUTCFullYear() : '');
+  }
+  function periodeTekst(van, tot) {
+    var a = new Date(van), b = new Date(tot);
+    var zelfdeJaar = a.getUTCFullYear() === b.getUTCFullYear();
+    if (van === tot) return datumTekst(van, true);
+    return datumTekst(van, !zelfdeJaar) + ' – ' + datumTekst(tot, true);
+  }
+  function getal(v) {
+    var n = Number(v);
+    return isFinite(n) ? Math.round(n) : 0;
+  }
+
+  // Gebruik op één dag: { a: panelen 2 m weg, b: panelen 2,2 m weg, wie: [...] }
+  function gebruik(t, verhuringen) {
+    var a = 0, b = 0, wie = [];
+    for (var i = 0; i < verhuringen.length; i++) {
+      var r = verhuringen[i];
+      if (r.van <= t && t <= r.tot) {
+        a += r.n2; b += r.n22;
+        if (r.naam) wie.push(r.naam);
+      }
+    }
+    return { a: a, b: b, wie: wie };
+  }
+
+  // Kleinste aantal vrij over een periode (inclusief beide dagen).
+  function minimumVrij(van, tot, totalen, verhuringen) {
+    var minA = Infinity, minB = Infinity;
+    for (var t = van; t <= tot; t += DAG) {
+      var g = gebruik(t, verhuringen);
+      minA = Math.min(minA, totalen.t2 - g.a);
+      minB = Math.min(minB, totalen.t22 - g.b);
+    }
+    return { a: minA, b: minB };
+  }
+
+  function klasse(vrij, totaal) {
+    if (vrij < 0) return 'over';
+    if (vrij === 0) return 'geen';
+    if (vrij < totaal) return 'deels';
+    return 'vol';
+  }
+
+  // Tekent één maand in el. opties.metNamen: toon huurders in de tooltip.
+  function tekenMaand(el, jaar, maand, totalen, verhuringen, opties) {
+    opties = opties || {};
+    el.textContent = '';
+    var tabel = document.createElement('table');
+    tabel.className = 'pk-maand';
+    var kop = document.createElement('tr');
+    WEEKDAGEN.forEach(function (w) {
+      var th = document.createElement('th');
+      th.textContent = w;
+      kop.appendChild(th);
+    });
+    var thead = document.createElement('thead');
+    thead.appendChild(kop);
+    tabel.appendChild(thead);
+    var tbody = document.createElement('tbody');
+
+    var eerste = Date.UTC(jaar, maand, 1);
+    var weekdag = (new Date(eerste).getUTCDay() + 6) % 7; // maandag = 0
+    var start = eerste - weekdag * DAG;
+    var nu = vandaag();
+    for (var w = 0; w < 6; w++) {
+      var rij = document.createElement('tr');
+      var heeftDag = false;
+      for (var d = 0; d < 7; d++) {
+        var t = start + (w * 7 + d) * DAG;
+        var datum = new Date(t);
+        var td = document.createElement('td');
+        if (datum.getUTCMonth() !== maand) {
+          td.className = 'buiten';
+        } else {
+          heeftDag = true;
+          var g = gebruik(t, verhuringen);
+          var vrijA = totalen.t2 - g.a, vrijB = totalen.t22 - g.b;
+          if (t < nu) td.className = 'voorbij';
+          if (t === nu) td.className = 'vandaag';
+          var nr = document.createElement('div');
+          nr.className = 'nr';
+          nr.textContent = datum.getUTCDate();
+          var la = document.createElement('div');
+          la.className = 'aantal ' + klasse(vrijA, totalen.t2);
+          la.textContent = vrijA;
+          var lb = document.createElement('div');
+          lb.className = 'aantal ' + klasse(vrijB, totalen.t22);
+          lb.textContent = vrijB;
+          td.appendChild(nr);
+          td.appendChild(la);
+          td.appendChild(lb);
+          var tip = datumTekst(t, true) + ': ' + vrijA + ' × 2 m en ' + vrijB + ' × 2,2 m vrij';
+          if (opties.metNamen && g.wie.length) tip += '\nVerhuurd aan: ' + g.wie.join(', ');
+          td.title = tip;
+        }
+        rij.appendChild(td);
+      }
+      if (heeftDag) tbody.appendChild(rij);
+    }
+    tabel.appendChild(tbody);
+    el.appendChild(tabel);
+  }
+
+  return {
+    DAG: DAG, MAANDEN: MAANDEN, dag: dag, sleutel: sleutel, vandaag: vandaag,
+    periodeTekst: periodeTekst, datumTekst: datumTekst, getal: getal,
+    gebruik: gebruik, minimumVrij: minimumVrij, tekenMaand: tekenMaand
+  };
+})();
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var GEGEVENS = {"totaal_2m": 20, "totaal_22m": 20, "contact_email": "dirk.colaert@gmail.com", "verhuringen": [{"van": "2027-01-12", "tot": "2027-01-25", "n2": 18, "n22": 0}, {"van": "2027-01-15", "tot": "2027-01-30", "n2": 0, "n22": 10}], "bijgewerkt": "20-12-2026"};
+
+  var totalen = { t2: PK.getal(GEGEVENS.totaal_2m), t22: PK.getal(GEGEVENS.totaal_22m) };
+  var verhuringen = GEGEVENS.verhuringen.map(function (r) {
+    return { van: PK.dag(r.van), tot: PK.dag(r.tot), n2: PK.getal(r.n2), n22: PK.getal(r.n22) };
+  }).filter(function (r) { return r.van != null && r.tot != null && r.tot >= r.van; });
+
+  document.getElementById('totaal2').textContent = totalen.t2;
+  document.getElementById('totaal22').textContent = totalen.t22;
+  document.getElementById('bijgewerkt').textContent = GEGEVENS.bijgewerkt;
+  if (GEGEVENS.contact_email) {
+    var c = document.getElementById('contact');
+    c.textContent = 'Mail naar ';
+    var a = document.createElement('a');
+    a.href = 'mailto:' + GEGEVENS.contact_email + '?subject=' + encodeURIComponent('Huur expositiepanelen');
+    a.target = '_top';
+    a.textContent = GEGEVENS.contact_email;
+    c.appendChild(a);
+    c.appendChild(document.createTextNode('.'));
+  }
+
+  var nu = new Date();
+  var jaar = nu.getFullYear(), maand = nu.getMonth();
+  function teken() {
+    PK.tekenMaand(document.getElementById('kalender'), jaar, maand, totalen, verhuringen, {});
+    document.getElementById('maandnaam').textContent = PK.MAANDEN[maand] + ' ' + jaar;
+  }
+  document.getElementById('vorige').addEventListener('click', function () {
+    maand--; if (maand < 0) { maand = 11; jaar--; } teken();
+  });
+  document.getElementById('volgende').addEventListener('click', function () {
+    maand++; if (maand > 11) { maand = 0; jaar++; } teken();
+  });
+  document.getElementById('naarVandaag').addEventListener('click', function () {
+    jaar = nu.getFullYear(); maand = nu.getMonth(); teken();
+  });
+  teken();
+
+  var uitkomst = document.getElementById('uitkomst');
+  document.getElementById('bekijk').addEventListener('click', function () {
+    var van = PK.dag(document.getElementById('van').value);
+    var tot = PK.dag(document.getElementById('tot').value);
+    if (van == null || tot == null) { uitkomst.textContent = 'Kies een begin- en een einddatum.'; return; }
+    if (tot < van) { uitkomst.textContent = 'De einddatum ligt vóór de begindatum.'; return; }
+    if ((tot - van) / PK.DAG > 730) { uitkomst.textContent = 'Kies een periode van hoogstens twee jaar.'; return; }
+    var m = PK.minimumVrij(van, tot, totalen, verhuringen);
+    uitkomst.textContent = '';
+    var p = document.createElement('div');
+    p.appendChild(document.createTextNode('Van ' + PK.periodeTekst(van, tot) + ' zijn er de hele periode vrij: '));
+    var b1 = document.createElement('b'); b1.textContent = Math.max(0, m.a) + ' × 2 m';
+    var b2 = document.createElement('b'); b2.textContent = Math.max(0, m.b) + ' × 2,2 m';
+    p.appendChild(b1); p.appendChild(document.createTextNode(' en ')); p.appendChild(b2); p.appendChild(document.createTextNode('.'));
+    uitkomst.appendChild(p);
+  });
+
+  var lijst = document.getElementById('periodes');
+  var vandaag = PK.vandaag();
+  var komend = verhuringen.filter(function (r) { return r.tot >= vandaag; })
+    .sort(function (x, y) { return x.van - y.van; });
+  komend.forEach(function (r) {
+    var li = document.createElement('li');
+    var delen = [];
+    if (r.n2) delen.push(r.n2 + ' × 2 m');
+    if (r.n22) delen.push(r.n22 + ' × 2,2 m');
+    li.textContent = PK.periodeTekst(r.van, r.tot) + ': ' + delen.join(' en ');
+    lijst.appendChild(li);
+  });
+  document.getElementById('geenPeriodes').hidden = komend.length > 0;
+})();
+</script>
+</body>
+</html>
